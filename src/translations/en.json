@@ -5,7 +5,9 @@
     "off": "Off",
     "on": "On",
     "turn_on": "Turn on",
-    "turn_off": "Turn off"
+    "turn_off": "Turn off",
+    "hass_unavailable": "Home Assistant is not available.",
+    "service_call_error": "Error calling service."
   },
   "face": {
     "sleepy_face": "Sleep",
@@ -25,10 +27,9 @@
     "disconnected": "Disconnected",
     "not_available": "Connectivity not available. Enable the connectivity entity in the integration settings."
   },
+  "rssi": "RSSI",
   "firmware": {
-    "version": "Firmware version",
-    "update_available": "Update available",
-    "up_to_date": "Up to date"
+    "version": "Firmware version"
   },
   "device_info": {
     "title": "Device info"
@@ -98,6 +99,7 @@
     "device_name": "Device Name (optional)",
     "show_face_selector": "Show face selector",
     "show_controls": "Show light controls",
+    "show_device_settings": "Show device settings",
     "show_temperature_graph": "Show temperature graph",
     "show_connectivity": "Show connectivity",
     "show_alarm_clocks": "Show alarm clocks",

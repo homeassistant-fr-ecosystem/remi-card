@@ -14,6 +14,7 @@ export interface RemiCardConfig {
   device_name?: string;
   title?: string;
   show_controls?: boolean;
+  show_device_settings?: boolean;
   show_face_selector?: boolean;
   show_temperature_graph?: boolean;
   show_connectivity?: boolean;

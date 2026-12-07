@@ -240,6 +240,16 @@ export class RemiCardEditor extends LitElement {
         </div>
 
         <div class="option">
+          <ha-formfield label="${localize('editor.show_device_settings', lang)}">
+            <ha-switch
+              .checked=${this._config.show_device_settings !== false}
+              .configValue=${'show_device_settings'}
+              @change=${this._valueChanged}
+            ></ha-switch>
+          </ha-formfield>
+        </div>
+
+        <div class="option">
           <ha-formfield label="${localize('editor.show_temperature_graph', lang)}">
             <ha-switch
               .checked=${this._config.show_temperature_graph !== false}

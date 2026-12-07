@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { RemiCard } from '../src/remi-card';
-import { normalizeDeviceId, configBase, slugify } from '../src/entities';
+import { normalizeDeviceId, configBase, slugify, deriveDeviceId } from '../src/entities';
 import en from '../src/translations/en.json';
 import fr from '../src/translations/fr.json';
 
@@ -148,6 +148,77 @@ describe('entities alarms', () => {
   it('alarmSwitchEntityId converts time to switch', () => {
     import('../src/entities').then(({ alarmSwitchEntityId }) => {
       expect(alarmSwitchEntityId('time.garance_alarm_1')).toBe('switch.garance_alarm_1');
+      expect(alarmSwitchEntityId('time.garance_wake_up_time')).toBe('switch.garance_wake_up');
+      // A `_time` fragment in the middle must not be stripped; only the
+      // leading `time.` and a trailing `_time` are transformed.
+      expect(alarmSwitchEntityId('time.bedroom_time_timer')).toBe('switch.bedroom_time_timer');
+    });
+  });
+});
+
+describe('deriveDeviceId', () => {
+  it('strips a known role suffix', () => {
+    expect(deriveDeviceId('garance_night_light')).toBe('garance');
+    expect(deriveDeviceId('remi_garance_night_light')).toBe('remi_garance');
+    expect(deriveDeviceId('garance_face')).toBe('garance');
+    expect(deriveDeviceId('garance_temperature')).toBe('garance');
+  });
+
+  it('matches the longest role suffix first', () => {
+    expect(deriveDeviceId('garance_night_face_level')).toBe('garance');
+  });
+
+  it('returns null when no role suffix matches', () => {
+    expect(deriveDeviceId('garance')).toBeNull();
+    expect(deriveDeviceId('other_entity')).toBeNull();
+  });
+});
+
+describe('discoverEntities', () => {
+  const baseConfig = {
+    type: 'custom:remi-card',
+    device_id: 'garance',
+  } as unknown as import('../src/types').RemiCardConfig;
+
+  it('resolves roles by translation_key', () => {
+    import('../src/entities').then(({ discoverEntities }) => {
+      const hass = {
+        entities: {
+          'select.garance_face': { platform: 'urbanhello_remi', translation_key: 'face' },
+          'light.garance_night_light': { platform: 'urbanhello_remi', translation_key: 'night_light' },
+        },
+        states: {},
+      } as never;
+      const result = discoverEntities(hass, baseConfig);
+      expect(result.face).toBe('select.garance_face');
+      expect(result.night_light).toBe('light.garance_night_light');
+    });
+  });
+
+  it('falls back to entity-id suffix', () => {
+    import('../src/entities').then(({ discoverEntities }) => {
+      const hass = {
+        entities: {},
+        states: {
+          'sensor.garance_temperature': { state: '21' },
+        },
+      } as never;
+      const result = discoverEntities(hass, baseConfig);
+      expect(result.temperature).toBe('sensor.garance_temperature');
+    });
+  });
+
+  it('prefers an explicit config override', () => {
+    import('../src/entities').then(({ discoverEntities }) => {
+      const hass = {
+        entities: {},
+        states: {
+          'sensor.garance_temperature': { state: '21' },
+          'sensor.other_temp': { state: '20' },
+        },
+      } as never;
+      const result = discoverEntities(hass, { ...baseConfig, temperature: 'sensor.other_temp' });
+      expect(result.temperature).toBe('sensor.other_temp');
     });
   });
 });

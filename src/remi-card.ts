@@ -16,6 +16,7 @@ import {
   discoverAlarms,
   alarmSwitchEntityId,
   configBase,
+  deriveDeviceId,
   type DiscoveredEntities,
 } from './entities';
 import {
@@ -179,6 +180,9 @@ export class RemiCard extends LitElement {
 
   private _unsubscribe?: () => void;
 
+  /** Auto-hide timer id for the service-error banner, cleared on disconnect. */
+  private _errorTimer?: number;
+
   /** Entity states pushed by the `states` context; falls back to `hass.states`. */
   @state() private _states?: HomeAssistant['states'];
 
@@ -224,6 +228,7 @@ export class RemiCard extends LitElement {
 
     this._config = {
       show_controls: true,
+      show_device_settings: true,
       show_face_selector: true,
       show_temperature_graph: true,
       show_connectivity: true,
@@ -231,6 +236,10 @@ export class RemiCard extends LitElement {
       hours_to_show: 24,
       ...config,
     };
+    // Clamp hours_to_show to a valid range
+    const hours =
+      typeof this._config.hours_to_show === 'number' ? this._config.hours_to_show : 24;
+    this._config.hours_to_show = Math.min(168, Math.max(1, hours));
 
     this._refreshEntities();
   }
@@ -263,6 +272,10 @@ export class RemiCard extends LitElement {
   public override disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
+    if (this._errorTimer !== undefined) {
+      window.clearTimeout(this._errorTimer);
+      this._errorTimer = undefined;
+    }
     super.disconnectedCallback();
   }
 
@@ -338,6 +351,7 @@ export class RemiCard extends LitElement {
       const newHass = changedProps.get('hass') as HomeAssistant | undefined;
       if (newHass && newHass.locale !== this.hass.locale) {
         // Language changed: refresh localized strings.
+        this._lang = null;
         this.requestUpdate();
       }
     }
@@ -519,7 +533,7 @@ export class RemiCard extends LitElement {
       case 'alarms':
         return this._config.show_alarm_clocks ? this._renderAlarmClocks() : nothing;
       case 'device_settings':
-        return this._config.show_controls ? this._renderDeviceSettings() : nothing;
+        return this._config.show_device_settings ? this._renderDeviceSettings() : nothing;
       case 'device_info':
         return this._renderDeviceInfo();
       case 'temperature_graph':
@@ -561,7 +575,7 @@ export class RemiCard extends LitElement {
    */
   private _getFaceState(): string | null {
     const faceSelectEntity = this._getTypedState<SelectEntity>(this._entities.face);
-    if (!faceSelectEntity || faceSelectEntity.state === 'unavailable') return null;
+    if (!faceSelectEntity || !isAvailable(faceSelectEntity)) return null;
     return faceSelectEntity.state;
   }
 
@@ -613,15 +627,16 @@ export class RemiCard extends LitElement {
     serviceData: Record<string, unknown>,
     target?: Record<string, unknown>,
   ): void {
+    const lang = getLanguage(this.hass);
     if (!this.hass) {
-      this._showError('Home Assistant n\'est pas disponible.');
+      this._showError(localizeCommon('hass_unavailable', lang));
       return;
     }
     try {
       this.hass.callService(domain, service, serviceData, target);
     } catch (err) {
       this._showError(
-        err instanceof Error ? err.message : 'Erreur lors de l\'appel de service.',
+        err instanceof Error ? err.message : localizeCommon('service_call_error', lang),
       );
     }
   }
@@ -633,7 +648,11 @@ export class RemiCard extends LitElement {
    */
   private _showError(message: string): void {
     this._serviceError = message;
-    window.setTimeout(() => {
+    if (this._errorTimer !== undefined) {
+      window.clearTimeout(this._errorTimer);
+    }
+    this._errorTimer = window.setTimeout(() => {
+      this._errorTimer = undefined;
       this._serviceError = null;
     }, 5000);
   }
@@ -698,14 +717,10 @@ export class RemiCard extends LitElement {
     const luminosityState = this._getTypedState<SensorEntity>(this._entities.luminosity);
     const lang = getLanguage(this.hass);
 
-    // Convert HA snake_case face to API camelCase for localization only.
-    // getFaceIcon() expects snake_case keys (see face-images.ts FACE_ICONS).
-    const faceState = faceStateHA ? (FACE_HA_TO_API[faceStateHA] ?? faceStateHA) : null;
-
     const deviceName = this._config.device_name || this._config.device_id;
     const displayTitle = this._config.title ?? `${localizeCommon('remi', lang)} ${deviceName}`;
     const faceImage = faceStateHA ? getFaceIcon(faceStateHA) : getFaceIcon('blankFace');
-    const faceName = faceState ? localizeFace(faceState, lang) : localizeCommon('unknown', lang);
+    const faceName = faceStateHA ? localizeFace(faceStateHA, lang) : localizeCommon('unknown', lang);
 
     const parts: string[] = [];
     if (isAvailable(tempState)) {
@@ -902,6 +917,7 @@ export class RemiCard extends LitElement {
 
     const lang = getLanguage(this.hass);
     const tempState = this._getState(tempEntity);
+    if (!isAvailable(tempState)) return html``;
 
     return html`
       <div class="section">
@@ -1030,7 +1046,10 @@ export class RemiCard extends LitElement {
       `;
     }
 
-    const value = formatNumber(stateNumber(state), item.labelKey ? 0 : undefined, lang);
+    const number = stateNumber(state);
+    const value = number !== null
+      ? formatNumber(number, item.labelKey ? 0 : undefined, lang)
+      : state.state;
     return html`
       <div class="connectivity-item">
         <ha-icon icon=${item.icon}></ha-icon>
@@ -1488,7 +1507,6 @@ export class RemiCard extends LitElement {
           <button type="button" @click=${this._handleAddAlarmClose}>
             ${localize('alarm.confirm_delete_no', lang)}
           </button>
-          <button type="submit">${localize('alarm.add_alarm', lang)}</button>
         </div>
       `,
     );
@@ -1703,10 +1721,6 @@ export class RemiCard extends LitElement {
 
       .section.collapsed .chevron {
         transform: rotate(-90deg);
-      }
-
-      .section-title {
-        margin-bottom: 0;
       }
 
       .light-slider-container {
@@ -2321,7 +2335,11 @@ window.customCards.push({
     if (!prefixes.some((p) => entityId.startsWith(p))) {
       return null;
     }
-    return { config: { type: 'custom:remi-card', device_id: entityId.split('.')[1] } };
+    const device_id = deriveDeviceId(entityId.split('.')[1] ?? '');
+    if (!device_id) {
+      return null;
+    }
+    return { config: { type: 'custom:remi-card', device_id } };
   },
 });
 

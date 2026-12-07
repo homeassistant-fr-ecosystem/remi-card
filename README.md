@@ -138,14 +138,14 @@ Alarm management calls the `urbanhello_remi` services (`create_alarm`, `update_a
 
 ## Required Entities
 
-The card expects the following entities to exist (where `{device_id}` is your configured device ID):
+The card expects entities following the `{base}_{role}` pattern, where `{base}` is derived from
+`device_id`, `device_prefix` or `device_name` (e.g. `garance` -> `garance_night_light`):
 
-- `sensor.remi_{device_id}_face` - Current face state (sensor)
-- `select.remi_{device_id}_face` - Face selection control (for face selector)
-- `light.remi_{device_id}_night_light` - Night light control
-- `sensor.remi_{device_id}_temperature` - Temperature sensor
-- `binary_sensor.remi_{device_id}_connectivity` - Connection status (optional)
-- `sensor.remi_{device_id}_rssi` - WiFi signal strength (optional)
+- `select.{base}_face` - Face selection control (for face selector)
+- `light.{base}_night_light` - Night light control
+- `sensor.{base}_temperature` - Temperature sensor
+- `binary_sensor.{base}_connectivity` - Connection status (optional)
+- `sensor.{base}_rssi` - WiFi signal strength (optional)
 
 ## Face Images
 

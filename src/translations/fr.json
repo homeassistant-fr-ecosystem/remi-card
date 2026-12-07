@@ -5,7 +5,9 @@
     "off": "Éteint",
     "on": "Allumé",
     "turn_on": "Allumer",
-    "turn_off": "Éteindre"
+    "turn_off": "Éteindre",
+    "hass_unavailable": "Home Assistant n'est pas disponible.",
+    "service_call_error": "Erreur lors de l'appel de service."
   },
   "face": {
     "sleepy_face": "Sommeil",
@@ -25,10 +27,9 @@
     "disconnected": "Déconnecté",
     "not_available": "Connectivité indisponible. Activez l'entité de connectivité dans les réglages de l'intégration."
   },
+  "rssi": "RSSI",
   "firmware": {
-    "version": "Version du firmware",
-    "update_available": "Mise à jour disponible",
-    "up_to_date": "À jour"
+    "version": "Version du firmware"
   },
   "device_info": {
     "title": "Informations appareil"
@@ -98,6 +99,7 @@
     "device_name": "Nom de l'appareil (optionnel)",
     "show_face_selector": "Afficher le sélecteur de visages",
     "show_controls": "Afficher les contrôles de lumière",
+    "show_device_settings": "Afficher les réglages appareil",
     "show_temperature_graph": "Afficher le graphique de température",
     "show_connectivity": "Afficher la connectivité",
     "show_alarm_clocks": "Afficher les réveils",

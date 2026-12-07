@@ -132,7 +132,6 @@ export function discoverEntities(
   const candidatesFromRegistry = collectCandidates(hass, base);
   const candidatesFromStates = Object.keys(states);
   const allCandidates = [...new Set([...candidatesFromRegistry, ...candidatesFromStates])];
-  const candidateSet = new Set(allCandidates);
 
   // Build translation key map from both registry and states
   const byTranslationKey = new Map<string, string>();
@@ -165,9 +164,7 @@ export function discoverEntities(
       continue;
     }
     const suffix = `.${base}_${spec.key}`;
-    const match = allCandidates.find(
-      (id) => candidateSet.has(id) && id.endsWith(suffix),
-    );
+    const match = allCandidates.find((id) => id.endsWith(suffix));
     if (match) {
       result[role] = match;
     }
@@ -185,5 +182,20 @@ export function discoverAlarms(hass: HomeAssistant, base: string): string[] {
 
 /** Build the matching switch entity id for an alarm time entity. */
 export function alarmSwitchEntityId(alarmTimeEntityId: string): string {
-  return alarmTimeEntityId.replace('time.', 'switch.').replace('_time', '');
+  return alarmTimeEntityId.replace(/^time\./, 'switch.').replace(/_time$/, '');
+}
+
+/** Derive the base device slug from an entity object_id by stripping known role suffixes.
+ * E.g. `garance_night_light` -> `garance`, `remi_garance_face` -> `remi_garance`.
+ * Returns null when no role suffix matches. */
+export function deriveDeviceId(objectId: string): string | null {
+  const suffixes = Object.values(ROLES)
+    .map((spec) => `_${spec.key}`)
+    .sort((a, b) => b.length - a.length);
+  for (const suffix of suffixes) {
+    if (objectId.endsWith(suffix)) {
+      return objectId.slice(0, -suffix.length);
+    }
+  }
+  return null;
 }
